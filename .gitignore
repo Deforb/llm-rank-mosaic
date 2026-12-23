@@ -1,0 +1,49 @@
+# Python
+__pycache__/
+*.py[cod]
+*.pyd
+.pytest_cache/
+.ruff_cache/
+.mypy_cache/
+.coverage
+htmlcov/
+
+# Python environments and local dependencies
+.venv/
+venv/
+backend/.venv/
+backend/venv/
+
+# Node / frontend
+node_modules/
+frontend/node_modules/
+frontend/dist/
+*.tsbuildinfo
+
+# Local configuration and secrets
+.env
+backend/.env
+frontend/.env.local
+*.pem
+*.key
+cookies.txt
+
+# Runtime data and caches
+backend/data/
+*.db
+*.db-shm
+*.db-wal
+backend/.cache/
+transcripts/
+*.wav
+*.mp3
+*.m4a
+*.webm
+*.srt
+*.vtt
+
+# Editor and OS files
+.idea/
+.vscode/
+.DS_Store
+Thumbs.db
