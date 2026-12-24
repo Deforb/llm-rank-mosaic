@@ -2,8 +2,10 @@
 
 from __future__ import annotations
 
+import io
 import json
 import sys
+import zipfile
 from pathlib import Path
 
 import httpx
@@ -17,10 +19,54 @@ from app.benchmarks import (
     BenchmarkParseError,
     parse_aicodingdaily,
     parse_bughunt,
+    parse_epoch_eci,
     parse_frontiercode,
     parse_modeldial,
     parse_terminal_bench,
 )
+
+
+def _epoch_zip(content: str) -> bytes:
+    """构造仅包含 ECI 表的离线数据包。
+
+    Args:
+        content: 模拟的 CSV 内容。
+
+    Returns:
+        压缩后的官方目录结构样本。
+    """
+    buffer = io.BytesIO()
+    with zipfile.ZipFile(buffer, "w", zipfile.ZIP_DEFLATED) as archive:
+        archive.writestr("epoch_capabilities_index/eci_scores.csv", content)
+    return buffer.getvalue()
+
+
+def test_epoch_eci_ranks_unrounded_scores_and_ignores_invalid_rows() -> None:
+    """验证原始分数并列、模型名回退和有效参评总数。"""
+    data = _epoch_zip(
+        "\ufeffModel,Display name,eci,Organization,date\n"
+        "A,,174.66,X,2026-01-01\nB,B Max,174.7,Y,2026-01-02\n"
+        "C,,174.70,Z,\nD,,NaN,,\nE,,N/A,,\nF,,inf,,\n,,180,,\n"
+    )
+    result = parse_epoch_eci(data, observed_at="2026-12-24")
+    assert [(e.model_name, e.score, e.rank, e.total) for e in result.entries] == [
+        ("B Max", 174.7, 1, 3), ("C", 174.7, 1, 3), ("A", 174.66, 3, 3)
+    ]
+    assert result.entries[0].vendor == "Y"
+    assert result.entries[0].observed_at == "2026-12-24"
+
+
+@pytest.mark.parametrize(
+    "data", [b"bad zip", _epoch_zip("Model,score\nA,1"), _epoch_zip("Model,eci\nA,")]
+)
+def test_epoch_eci_rejects_invalid_data(data: bytes) -> None:
+    """确保无效数据包和空榜显式报错。
+
+    Args:
+        data: 异常数据样本。
+    """
+    with pytest.raises(BenchmarkParseError, match="Epoch AI"):
+        parse_epoch_eci(data)
 
 
 def _frontiercode_html() -> str:
@@ -367,6 +413,8 @@ async def test_fetch_all_uses_transport_and_marks_unstable_sources() -> None:
                     ]
                 },
             )
+        if path == "/data/benchmark_data.zip":
+            return httpx.Response(200, content=_epoch_zip(f"Model,eci\nM,{score}"))
         if path == "/llm_benchmark/data/code_v3/current.csv":
             return httpx.Response(
                 200,
@@ -431,7 +479,9 @@ async def test_fetch_all_uses_transport_and_marks_unstable_sources() -> None:
         await client.aclose()
 
     by_source = {result.source_id: result for result in results}
-    assert len(results) == 12
+    assert len(results) == 13
+    assert by_source["epoch_eci"].entries[0].score == 80
+    assert refreshed["epoch_eci"].entries[0].score == 88
     nao = by_source["nao_agentic"]
     assert nao.observed_at == "2026-12" and "code_v3%7C2026-12%7C0" in nao.url
     (entry,) = nao.entries
@@ -510,6 +560,7 @@ async def test_fetch_all_isolates_http_errors() -> None:
     assert "HTTPStatusError" in failed.error
     assert "503" in failed.error
     assert {b.source_id for b in results if b.status == "error"} == {
+        "epoch_eci",
         "bughunt",
         "quillux_debug",
         "wangyue_top10",

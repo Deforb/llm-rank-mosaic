@@ -294,6 +294,14 @@ def get_benchmark_sources() -> list[BenchmarkSource]:
             url="https://modeldial.com/",
         ),
         BenchmarkSource(
+            id="epoch_eci",
+            name="Epoch AI ECI",
+            category="综合能力",
+            kind="web",
+            description="Epoch Capabilities Index，按综合能力指数降序排名，同分并列。",
+            url="https://epoch.ai/benchmarks",
+        ),
+        BenchmarkSource(
             id="aicodingdaily",
             name="AI Coding Daily",
             category="Coding",

@@ -6,7 +6,10 @@ import asyncio
 import csv
 import io
 import json
+import math
 import re
+import zipfile
+import zlib
 from datetime import UTC, datetime
 from typing import cast
 
@@ -24,6 +27,10 @@ _TERMINAL_BENCH_URL = "https://www.tbench.ai/"
 _BUGHUNT_URL = "https://bughunt.productcompass.pm/data/benchmark.json"
 _AI_CODING_DAILY_URL = "https://aicodingdaily.com/leaderboard"
 _MODELDIAL_URL = "https://modeldial.com/data/overview.json"
+_EPOCH_URL = "https://epoch.ai/benchmarks"
+_EPOCH_DATA_URL = "https://epoch.ai/data/benchmark_data.zip"
+_EPOCH_CSV = "epoch_capabilities_index/eci_scores.csv"
+_EPOCH_NAME = "Epoch AI ECI"
 _NAO_URL = "https://llm2014.github.io/llm_benchmark/"
 _WANGYUE_URL = "https://octathlon.wendystars.com/decathlon/"
 _QUILLUX_URL = "https://llmpk.shuzhipic.top/"
@@ -511,6 +518,68 @@ def parse_modeldial(
     )
 
 
+def parse_epoch_eci(data: bytes, *, observed_at: str | None = None) -> BenchmarkResult:
+    """从 Epoch AI 官方数据包读取模型综合能力指数。
+
+    Args:
+        data: 官方 ZIP 数据包。
+        observed_at: 抓取日期，默认使用 UTC 当天。
+
+    Returns:
+        按 ECI 降序排列的模型榜单。
+
+    Raises:
+        BenchmarkParseError: 数据包损坏、表结构变化或没有有效成绩。
+    """
+    date = observed_at or _today()
+    candidates: list[tuple[float, str, dict]] = []
+    try:
+        # 只读取综合指数表，避免解压其他评测和大体积的抽样数据。
+        with zipfile.ZipFile(io.BytesIO(data)) as archive:
+            if archive.getinfo(_EPOCH_CSV).file_size > 5_000_000:
+                raise BenchmarkParseError("Epoch AI ECI 表超过 5 MB")
+            content = archive.read(_EPOCH_CSV).decode("utf-8-sig")
+        rows = csv.DictReader(io.StringIO(content), strict=True)
+        fields = set(rows.fieldnames or [])
+        if "eci" not in fields or not fields.intersection({"Model", "Display name"}):
+            raise BenchmarkParseError("Epoch AI ECI 表缺少模型名或 eci 列")
+        for row in rows:
+            model = _clean_text(row.get("Display name")) or _clean_text(row.get("Model"))
+            try:
+                score = float(row.get("eci") or "")
+            except ValueError:
+                continue
+            if model and math.isfinite(score):
+                candidates.append((score, model, row))
+    except (zipfile.BadZipFile, KeyError, RuntimeError, EOFError, zlib.error,
+            UnicodeDecodeError, csv.Error) as exc:
+        raise BenchmarkParseError(f"无法读取 Epoch AI {_EPOCH_CSV}：{exc}") from exc
+
+    # 官方 CSV 提供指数值，按未取整的分数计算并列名次。
+    candidates.sort(key=lambda item: item[0], reverse=True)
+    entries: list[BenchmarkEntry] = []
+    rank = 0
+    for position, (score, model, row) in enumerate(candidates, 1):
+        if not entries or entries[-1].score != score:
+            rank = position
+        entries.append(BenchmarkEntry(
+            source_id="epoch_eci",
+            name=_EPOCH_NAME,
+            model_name=model,
+            vendor=_optional_text(row.get("Organization")),
+            rank=rank,
+            total=None,
+            score=score,
+            evidence_url="https://epoch.ai/eci",
+            observed_at=date,
+            raw=row,
+        ))
+    return _require_entries(
+        "epoch_eci", _EPOCH_NAME, entries, url=_EPOCH_URL, observed_at=date,
+        method="Epoch AI 官方 CSV，按综合能力指数 ECI 降序排名，同分并列",
+    )
+
+
 def _unavailable(
     source_id: str, name: str, url: str, reason: str, date: str
 ) -> BenchmarkResult:
@@ -576,6 +645,7 @@ class BenchmarkFetcher:
             self._fetch_bughunt(date),
             self._fetch_aicodingdaily(date),
             self._fetch_modeldial(date),
+            self._fetch_epoch_eci(date),
             self._fetch_wangyue(date),
             self._fetch_quillux(date),
             self._fetch_nao(date),
@@ -685,6 +755,21 @@ class BenchmarkFetcher:
                 date,
                 exc,
             )
+
+    async def _fetch_epoch_eci(self, date: str) -> BenchmarkResult:
+        """抓取 Epoch AI 官方数据包，并将失败原因保留在该来源中。
+
+        Args:
+            date: 本次抓取日期。
+
+        Returns:
+            ECI 榜单或独立的错误结果。
+        """
+        try:
+            response = await self._get(_EPOCH_DATA_URL)
+            return parse_epoch_eci(response.content, observed_at=date)
+        except (httpx.HTTPError, BenchmarkParseError) as exc:
+            return self._error("epoch_eci", _EPOCH_NAME, _EPOCH_URL, date, exc)
 
     async def _fetch_modeldial(self, date: str) -> BenchmarkResult:
         """Fetch and parse ModelDial, converting failures to result status."""

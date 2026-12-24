@@ -43,7 +43,7 @@ FastAPI
 
 来源分为三类，全部以可稳定访问的公开数据为准：
 
-### 1. 报告生成时实时抓取（8 个）
+### 1. 报告生成时实时抓取（9 个）
 
 | 来源 | 地址 | 获取方式与口径 |
 |---|---|---|
@@ -52,6 +52,7 @@ FastAPI
 | [Bug Hunt](https://bughunt.productcompass.pm/) | `/data/benchmark.json` | 公开 JSON；按各模型未被替代的最佳配置修复数自行排序，同分并列 |
 | [AI Coding Daily](https://aicodingdaily.com/leaderboard) | 排行榜页 | 服务端 HTML 表格 |
 | [阿江 ModelDial](https://modeldial.com/) | `/data/overview.json` | 公开 JSON |
+| [Epoch AI](https://epoch.ai/benchmarks) | [官方数据包](https://epoch.ai/data/benchmark_data.zip) 中的 `epoch_capabilities_index/eci_scores.csv` | 仅使用综合能力指数 ECI |
 | [望月十项](https://octathlon.wendystars.com/) | `/decathlon/` | AI 十项全能模型、官方顺序与总分 |
 | [Quillux Debug](https://llmpk.shuzhipic.top/) | 站点数据 | 最新有数据的测试版本，按站方配置排名 |
 | [NAO Agentic（致知）](https://llm2014.github.io/llm_benchmark/#category=code_v3) | GitHub Pages 数据 | 最新 Agentic 月榜，按任务评级与扣分点展示；无总排名，不计入同榜胜负 |

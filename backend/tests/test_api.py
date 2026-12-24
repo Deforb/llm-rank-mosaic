@@ -297,7 +297,9 @@ def test_health_models_and_sources_return_public_catalog_data(
     assert minimax["country"] == "中国"
     assert sources.status_code == 200
     source_items = sources.json()["sources"]
-    assert len(source_items) == 13
+    assert len(source_items) == 14
+    epoch = next(item for item in source_items if item["id"] == "epoch_eci")
+    assert epoch["url"] == "https://epoch.ai/benchmarks"
     assert not any(s["kind"] == "video" for s in source_items)
     assert {s["id"] for s in source_items if s["scheduled"]} == {
         "saint_city",

@@ -328,7 +328,7 @@ def _entry_to_source(
             "按任务评级，无总排名。斜杠前为扣分点，Skip 和 Pending 不代表失败",
             str(entry.raw["tasks"]),
         ]
-    if result.source_id == "quillux_debug":
+    if result.source_id in {"quillux_debug", "epoch_eci"}:
         segments.append(result.method)
     if result.source_id == "bughunt":
         segments.append("按各模型未被替代的最佳配置修复缺陷数自行排序，同分并列")

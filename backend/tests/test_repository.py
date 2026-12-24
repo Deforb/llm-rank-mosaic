@@ -133,13 +133,14 @@ def test_catalog_helpers_provide_scheduled_sources() -> None:
 
     sources = get_benchmark_sources()
 
-    assert len(sources) == 13
+    assert len(sources) == 14
     assert {source.id for source in sources} >= {
         "frontiercode",
         "terminal_bench",
         "bughunt",
         "aicodingdaily",
         "modeldial",
+        "epoch_eci",
     }
 
 
