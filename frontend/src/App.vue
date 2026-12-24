@@ -29,7 +29,7 @@ function scheduleCatalogRefresh(): void {
   catalogTimer = window.setTimeout(async () => {
     try {
       models.value = await getModels()
-      if (!selectedModelId.value) selectedModelId.value = models.value[0]?.id ?? ''
+      if (!selectedModel.value) selectedModelId.value = models.value[0]?.id ?? ''
     } catch {
       // 网络中断时保留当前选择，下一轮继续刷新。
     } finally {
@@ -43,7 +43,7 @@ const isGenerating = computed(
   () => Boolean(activeReport.value && ['queued', 'running'].includes(activeReport.value.status)),
 )
 const canGenerate = computed(
-  () => Boolean(selectedModelId.value) && !submitting.value && !isGenerating.value,
+  () => Boolean(selectedModel.value) && !submitting.value && !isGenerating.value,
 )
 const historyReports = computed(() => reports.value.slice(0, 8))
 const showcasedSources = computed(() => sources.value)
@@ -75,7 +75,9 @@ async function loadInitialData(): Promise<void> {
     const reportId = new URLSearchParams(window.location.search).get('report')
     if (reportId && /^[a-f0-9]{32}$/.test(reportId)) {
       const report = reports.value.find((item) => item.id === reportId) ?? await getReport(reportId)
-      selectedModelId.value = report.model.id
+      if (models.value.some(model => model.id === report.model.id)) {
+        selectedModelId.value = report.model.id
+      }
       llmEnabled.value = Boolean(report.summary)
       await openReport(report)
     }
@@ -171,6 +173,7 @@ function showHome(): void {
 
 async function regenerate(report: Report): Promise<void> {
   if (submitting.value || isGenerating.value) return
+  if (!models.value.some(model => model.id === report.model.id)) return
   selectedModelId.value = report.model.id
   llmEnabled.value = Boolean(report.summary)
   await startReport(
@@ -414,6 +417,7 @@ onBeforeUnmount(() => {
         <ReportView
           v-else-if="activeReport?.status === 'completed'"
           :report="activeReport"
+          :can-regenerate="models.some(model => model.id === activeReport?.model.id)"
           :regenerating="submitting"
           @regenerate="regenerate(activeReport)"
         />

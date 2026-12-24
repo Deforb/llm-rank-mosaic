@@ -33,9 +33,9 @@ FastAPI
 | 方法与路径 | 说明 |
 |---|---|
 | `GET /api/health` | 健康检查 |
-| `GET /api/models` | 从 SQLite 读取榜单模型目录，首次同步前为空 |
+| `GET /api/models` | 仅返回厂商和发布日期已知的模型，按发布日期倒序，同日按名称排序。含今天在内最近 7 天发布的模型显示 NEW，仅精确到月的不标记 |
 | `GET /api/sources` | 已配置的数据源清单 |
-| `POST /api/reports` | 异步创建报告任务，返回 `202` 与任务 ID（支持 `llm_enabled` 及 API 调用时的自定义 `llm_*` 参数） |
+| `POST /api/reports` | 仅可为可选列表中的模型创建报告，否则返回 `422`。成功返回 `202` 与任务 ID（支持 `llm_enabled` 及自定义 `llm_*` 参数） |
 | `GET /api/reports` | 历史报告列表（按创建时间倒序，支持 `limit` / `offset`） |
 | `GET /api/reports/{report_id}` | 查询单份报告进度或完整证据与总结 |
 
@@ -141,7 +141,7 @@ VITE_API_BASE=http://127.0.0.1:8000/api
 | `CORS_ORIGINS` | `http://localhost:5173,http://127.0.0.1:5173` | 允许来源，支持逗号分隔或 JSON 数组 |
 | `DB_PATH` | `data/rank_mosaic.db` | SQLite 文件路径；设置后优先于 `REPORT_DATABASE_URL` |
 | `REPORT_DATABASE_URL` | — | `sqlite:///...` 或本地文件路径形式的数据库地址 |
-| `CATALOG_INTERVAL_HOURS` | `6` | 启动时同步全部榜单，每轮结束后等待的小时数。设为 `0` 关闭定时任务。生成报告仍会补充模型，旧模型保留在 SQLite 的 `benchmark_models` 表中 |
+| `CATALOG_INTERVAL_HOURS` | `6` | 启动时同步榜单和 [Models.dev](https://models.dev/models.json) 发布日期，每轮结束后等待的小时数。设为 `0` 关闭定时任务。生成报告仍会补充模型，发布日期在下一轮同步时补齐 |
 | `COMMUNITY_INTERVAL_HOURS` | `6` | 社区归档同步间隔（小时），设为 `0` 关闭 |
 | `LLM_BASE_URL` | `https://api.openai.com/v1` | OpenAI 兼容接口根地址 |
 | `LLM_API_KEY` | 空 | 服务端默认 API Key |

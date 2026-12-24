@@ -6,6 +6,7 @@ import PeerComparison from './PeerComparison.vue'
 const props = defineProps<{
   report: Report
   regenerating?: boolean
+  canRegenerate: boolean
 }>()
 
 const emit = defineEmits<{
@@ -121,13 +122,14 @@ function chineseRankLabel(
       <button
         type="button"
         class="ghost-button"
-        :disabled="regenerating"
+        :disabled="regenerating || !canRegenerate"
+        :title="canRegenerate ? undefined : '该模型当前不可选，历史报告仍可查看'"
         @click="emit('regenerate')"
       >
         <svg viewBox="0 0 20 20" aria-hidden="true">
           <path d="M15.5 6.5V3.75h-2.75M4.5 13.5v2.75h2.75M15.2 4.8A6.5 6.5 0 0 0 4.9 6.7M4.8 15.2A6.5 6.5 0 0 0 15.1 13.3" />
         </svg>
-        {{ regenerating ? '正在重新生成…' : '重新生成' }}
+        {{ !canRegenerate ? '模型暂不可用' : regenerating ? '正在重新生成…' : '重新生成' }}
       </button>
     </header>
 

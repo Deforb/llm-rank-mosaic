@@ -6,6 +6,8 @@ export interface ModelProfile {
   is_chinese: boolean
   tags: string[]
   aliases?: string[]
+  release_date?: string | null
+  release_source?: string | null
 }
 
 export interface BenchmarkSource {

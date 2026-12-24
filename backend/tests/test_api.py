@@ -214,6 +214,11 @@ def api_client(
     _FakeBenchmarkFetcher.raise_error = False
     _FakeLLMSummarizer.instances.clear()
     monkeypatch.setattr(main, "BenchmarkFetcher", _FakeBenchmarkFetcher)
+    async def fake_releases() -> dict:
+        """Return deterministic release metadata without accessing Models.dev."""
+        return {("moonshotai", "minimaxm4"): {("moonshotai/minimax-m4", "2026-11")}}
+
+    monkeypatch.setattr("app.services.catalog.fetch_releases", fake_releases)
     monkeypatch.setattr(main, "LLMSummarizer", _FakeLLMSummarizer)
     database_path = tmp_path / "api-reports.db"
     settings = Settings(
@@ -282,8 +287,8 @@ def test_health_models_and_sources_return_public_catalog_data(
     assert health.json() == {"status": "ok"}
     assert models.status_code == 200
     model_ids = {item["id"] for item in models.json()["models"]}
-    # 仅在另一榜单补齐厂商的模型也应保留。
-    assert model_ids == {"minimax-m4", "gpt-6-3-astra"}
+    assert models.json()["models"][0]["release_date"] == "2026-11"
+    assert model_ids == {"minimax-m4"}
     minimax = next(
         item for item in models.json()["models"] if item["id"] == "minimax-m4"
     )
@@ -466,26 +471,25 @@ def test_failed_public_source_is_reported_as_partial_evidence(
     assert _FakeLLMSummarizer.instances[0].kwargs["model"] == "server-default-model"
 
 
-def test_unknown_model_id_is_accepted_as_freeform_query(
+@pytest.mark.parametrize("identifier", ["Acme Custom-Model X", "gpt-6-3-astra", "GPT-6.3 Astra"])
+def test_undated_model_cannot_start_report(
     api_client: tuple[TestClient, Path],
+    identifier: str,
 ) -> None:
-    """Free-form model names are reportable even when absent from the catalog."""
+    """Reject missing release dates even for direct API and alias submissions."""
 
     client, _ = api_client
     response = client.post(
         "/api/reports",
         json={
-            "model_id": "Acme Custom-Model X",
+            "model_id": identifier,
             "llm_enabled": False,
         },
     )
 
-    assert response.status_code == 202
-    report = _wait_for_report(client, response.json()["id"])
-    assert report["status"] == "completed"
-    assert report["model"]["id"] == "Acme Custom-Model X"
-    assert report["model"]["name"] == "Acme Custom-Model X"
-    assert report["model"]["tags"] == ["自定义查询"]
+    assert response.status_code == 422
+    assert "发布日期" in response.json()["detail"]
+    assert not _FakeBenchmarkFetcher.instances
 
 
 def test_llm_disabled_never_calls_summarizer_and_returns_raw_report(

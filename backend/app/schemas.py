@@ -22,6 +22,8 @@ class ModelProfile(BaseModel):
     is_chinese: bool
     tags: list[str] = Field(default_factory=list)
     aliases: list[str] = Field(default_factory=list)
+    release_date: str | None = None
+    release_source: str | None = None
 
 
 class BenchmarkSource(BaseModel):
@@ -191,10 +193,13 @@ def get_model_profiles(catalog: ModelCatalog) -> list[ModelProfile]:
         catalog: Models observed on public leaderboards.
 
     Returns:
-        Public profiles with display metadata.
+        Selectable models with a known vendor and release date.
     """
     profiles: list[ModelProfile] = []
     for model in catalog.models:
+        # 列表和创建报告共用准入条件，未补全的记录仍留在数据库中。
+        if not model.release_date or model.vendor.strip() in {"", "未知厂商"}:
+            continue
         tags = ["国产"] if model.is_chinese else []
         profiles.append(
             ModelProfile(
@@ -205,6 +210,8 @@ def get_model_profiles(catalog: ModelCatalog) -> list[ModelProfile]:
                 is_chinese=model.is_chinese,
                 tags=tags,
                 aliases=list(model.aliases),
+                release_date=model.release_date,
+                release_source=model.release_source,
             )
         )
     return profiles

@@ -344,14 +344,10 @@ def create_app(settings: Settings | None = None) -> FastAPI:
 
     @application.get("/api/models", response_model=ModelsResponse)
     async def models() -> ModelsResponse:
-        """Return selectable models with a known provider."""
+        """Return selectable models ordered by release date."""
 
         catalog = await application.state.database.run(read_catalog)
-        # 仅过滤选择列表，历史报告仍可按完整目录解析模型。
-        return ModelsResponse(models=[
-            profile for profile in get_model_profiles(catalog)
-            if profile.provider.strip() not in {"", "未知厂商"}
-        ])
+        return ModelsResponse(models=get_model_profiles(catalog))
 
     @application.get("/api/sources", response_model=SourcesResponse)
     async def sources() -> SourcesResponse:
@@ -450,16 +446,7 @@ def _resolve_model_profile(model_identifier: str, stored: ModelCatalog) -> Model
         aliases.update(alias.casefold() for alias in profile.aliases)
         if normalized in aliases:
             return profile
-    catalog = ModelCatalog().resolve(model_identifier)
-    return ModelProfile(
-        id=model_identifier,
-        name=catalog.display_name or model_identifier,
-        provider=catalog.vendor or "未知厂商",
-        country="中国" if catalog.is_chinese else "海外",
-        is_chinese=catalog.is_chinese,
-        tags=["自定义查询"],
-        aliases=[model_identifier],
-    )
+    raise HTTPException(status_code=422, detail="请选择已收录且厂商和发布日期已知的模型")
 
 
 app = create_app()

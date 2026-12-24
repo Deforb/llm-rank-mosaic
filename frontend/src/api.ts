@@ -27,7 +27,9 @@ async function request<T>(path: string, init?: RequestInit): Promise<T> {
 
 export async function getModels(): Promise<ModelProfile[]> {
   const response = await request<{ models: ModelProfile[] }>('/models')
-  return response.models.filter(({ provider }) => provider.trim() && provider.trim() !== '未知厂商')
+  return response.models.filter(({ provider, release_date }) =>
+    release_date && provider.trim() && provider.trim() !== '未知厂商',
+  )
 }
 
 export async function getSources(): Promise<BenchmarkSource[]> {

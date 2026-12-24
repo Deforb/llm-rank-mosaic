@@ -17,6 +17,14 @@ const trigger = ref<HTMLButtonElement | null>(null)
 const query = ref('')
 const open = ref(false)
 
+function isNew(released?: string | null): boolean {
+  if (!released || released.length !== 10) return false
+  const today = new Date()
+  const midnight = Date.UTC(today.getFullYear(), today.getMonth(), today.getDate())
+  const age = (midnight - Date.parse(released)) / 86_400_000
+  return age >= 0 && age < 7
+}
+
 const selectedModel = computed(() => props.models.find((model) => model.id === props.modelValue))
 const filteredModels = computed(() => {
   const keyword = query.value.trim().toLowerCase()
@@ -87,7 +95,9 @@ onBeforeUnmount(() => document.removeEventListener('click', handleDocumentClick)
         <span class="model-monogram">{{ selectedModel.name.slice(0, 2) }}</span>
         <span class="picker-copy">
           <strong>{{ selectedModel.name }}</strong>
-          <small>{{ selectedModel.provider }} · {{ selectedModel.country }}</small>
+          <small :title="selectedModel.release_source ?? undefined">
+            {{ selectedModel.provider }} · {{ selectedModel.country }} · {{ selectedModel.release_date }}
+          </small>
         </span>
       </span>
       <span v-else class="picker-placeholder">搜索并选择模型</span>
@@ -133,6 +143,8 @@ onBeforeUnmount(() => document.removeEventListener('click', handleDocumentClick)
             <span class="option-meta">
               <em>{{ model.country }}</em>
               <i v-for="tag in model.tags.slice(0, 2)" :key="tag">{{ tag }}</i>
+              <i v-if="isNew(model.release_date)" class="release-new">NEW</i>
+              <small :title="model.release_source ?? undefined">{{ model.release_date }}</small>
             </span>
           </span>
           <svg v-if="model.id === modelValue" class="check" viewBox="0 0 20 20" aria-hidden="true">

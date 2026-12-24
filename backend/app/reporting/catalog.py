@@ -21,6 +21,8 @@ class CatalogModel:
     vendor: str
     aliases: tuple[str, ...] = ()
     is_chinese: bool = False
+    release_date: str | None = None
+    release_source: str | None = None
 
 
 @dataclass(slots=True)

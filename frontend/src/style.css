@@ -617,8 +617,22 @@ input:focus-visible {
 
 .option-meta {
   display: flex;
+  align-items: center;
+  flex-wrap: wrap;
   gap: 4px;
   margin-top: 4px;
+}
+
+.option-meta small {
+  margin-left: auto;
+  font-size: 10px;
+  font-variant-numeric: tabular-nums;
+}
+
+.option-meta .release-new {
+  background: var(--forest);
+  color: white;
+  font-weight: 700;
 }
 
 .option-meta em,

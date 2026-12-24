@@ -67,6 +67,12 @@ class Database:
                     source TEXT PRIMARY KEY, checked TEXT, error TEXT
                 );
             """)
+            # 老版本已有模型表，串行检查并补列，保留原有目录和报告。
+            connection.execute("BEGIN IMMEDIATE")
+            columns = {row["name"] for row in connection.execute("PRAGMA table_info(benchmark_models)")}
+            for column in ("release_date", "release_source"):
+                if column not in columns:
+                    connection.execute(f"ALTER TABLE benchmark_models ADD COLUMN {column} TEXT")
             connection.commit()
 
     def _run_sync(
